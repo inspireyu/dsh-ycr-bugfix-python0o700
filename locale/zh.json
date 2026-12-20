@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Python 0o700 临时目录修复",
-    "description": "DSH Windows 沙箱兼容修复：让 Python 的 os.mkdir(0o700) 继承父目录权限，使 tempfile.mkdtemp() 创建的临时目录仍可被受限子进程写入。"
+    "description": "DSH Windows 沙箱兼容修复：让 Python 的 os.mkdir(0o700) 继承父目录权限，避免 pip 缓存空转，并让 venv 的 ensurepip 子进程也获得修复。"
   }
 }

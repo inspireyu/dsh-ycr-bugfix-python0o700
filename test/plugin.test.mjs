@@ -231,6 +231,74 @@ test('Python hook activates only on Windows with the flag set', async (t) => {
   assert.equal(JSON.parse(unflagged.stdout.trim()).patched, false)
 })
 
+test('venv hook is installed lazily and only with the flag set', async (t) => {
+  if (!IS_WINDOWS) return t.skip('Windows-only behavior')
+  const version = probePython()
+  if (version === null) return t.skip('Python is not available')
+  if (version[0] < 3 || (version[0] === 3 && version[1] < 12)) {
+    return t.skip('venv compatibility is enabled on Python 3.12+')
+  }
+
+  const code = [
+    'import json, sys, venv',
+    'print(json.dumps({',
+    '  "hooked": bool(getattr(venv.EnvBuilder._call_new_python, "__dsh_ycr_venv_hook__", False)),',
+    '  "finder": any(type(f).__name__ == "_VenvImportHook" for f in sys.meta_path),',
+    '}))',
+  ].join('\n')
+
+  const active = runPython(code, cleanEnv({ PYTHONPATH: HOOK_DIR, [MARKER_ENV]: MARKER_VALUE }))
+  assert.equal(active.status, 0, active.stderr)
+  assert.deepEqual(JSON.parse(active.stdout.trim()), { hooked: true, finder: true })
+
+  const unflagged = runPython(code, cleanEnv({ PYTHONPATH: HOOK_DIR }))
+  assert.equal(unflagged.status, 0, unflagged.stderr)
+  assert.deepEqual(JSON.parse(unflagged.stdout.trim()), { hooked: false, finder: false })
+})
+
+test('venv helper passes the hook directory to its child Python', async (t) => {
+  if (!IS_WINDOWS) return t.skip('Windows-only behavior')
+  const version = probePython()
+  if (version === null) return t.skip('Python is not available')
+  if (version[0] < 3 || (version[0] === 3 && version[1] < 12)) {
+    return t.skip('venv compatibility is enabled on Python 3.12+')
+  }
+
+  const root = mkdtempSync(join(tmpdir(), 'dsh-ycr-venv-hook-'))
+  const code = [
+    'import json, os, sys, types, venv',
+    'root, sentinel = sys.argv[1], sys.argv[2]',
+    'child = """import json, os, pathlib, sys',
+    'pathlib.Path(sys.argv[1]).write_text(json.dumps({',
+    '    "pythonpath": os.environ.get("PYTHONPATH"),',
+    '    "marker": os.environ.get("PYTHON_0O700_COMPAT"),',
+    '    "patched": bool(getattr(os.mkdir, "__dsh_ycr_0o700_compat__", False)),',
+    '}), encoding="utf-8")"""',
+    'context = types.SimpleNamespace(env_exec_cmd=sys.executable, env_dir=root)',
+    'venv.EnvBuilder(with_pip=False)._call_new_python(context, "-B", "-c", child, sentinel)',
+    'print(json.dumps(json.loads(open(sentinel, encoding="utf-8").read())))',
+  ].join('\n')
+
+  try {
+    const sentinel = join(root, 'probe.json')
+    const result = runPython(
+      code,
+      cleanEnv({ PYTHONPATH: HOOK_DIR, [MARKER_ENV]: MARKER_VALUE }),
+      [root, sentinel],
+    )
+    assert.equal(result.status, 0, result.stderr)
+    const observed = JSON.parse(result.stdout.trim())
+    assert.equal(observed.marker, MARKER_VALUE)
+    assert.equal(observed.patched, true)
+    assert.equal(
+      observed.pythonpath.toLowerCase().replaceAll('/', '\\').replace(/\\+$/, ''),
+      HOOK_DIR.toLowerCase().replaceAll('/', '\\').replace(/\\+$/, ''),
+    )
+  } finally {
+    removeTree(root)
+  }
+})
+
 test('patched mkdtemp inherits parent DACL; unpatched 0o700 stays protected', async (t) => {
   if (!IS_WINDOWS) return t.skip('Windows-only behavior')
   const version = probePython()

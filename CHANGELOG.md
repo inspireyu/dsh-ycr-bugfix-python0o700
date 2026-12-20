@@ -2,10 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-21
 
 ### Fixed
 
+- Let CPython's `venv` `ensurepip` child load the hook by keeping the plugin's `PYTHONPATH` directory in `EnvBuilder._call_new_python`, so `python -m venv` succeeds under `workspace-write`.
 - Disable pip's default HTTP cache for DSH child processes with `PIP_NO_CACHE_DIR=1` unless `PIP_NO_CACHE_DIR` or `PIP_CACHE_DIR` is already configured, preventing a Windows `tempfile` retry loop when the cache lies outside the workspace.
 
 ## [0.1.0] - 2026-12-20

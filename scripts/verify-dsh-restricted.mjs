@@ -139,6 +139,8 @@ const sandbox = new AclSandbox({
 let baseline
 let patched
 let pip
+let venvBaseline
+let venvPatched
 try {
   await sandbox.init()
 
@@ -177,6 +179,49 @@ try {
     output: JSON.parse(
       patchedResult.stdout.toString('utf8').split(/\r?\n/).find((line) => line.startsWith('RESULT ')).slice(7),
     ),
+  }
+
+  // CPython's venv removes PYTHONPATH before running ensurepip. Without the
+  // venv compat patch, a fresh environment fails under workspace-write.
+  const baselineVenvDir = join(workspace, 'venv-baseline')
+  const patchedVenvDir = join(workspace, 'venv-patched')
+  setHook(false)
+  const baselineVenvChild = sandbox.spawn({
+    command: pythonExe,
+    args: ['-B', '-X', 'utf8', '-m', 'venv', baselineVenvDir],
+    cwd: workspace,
+  })
+  const baselineVenvResult = await baselineVenvChild.wait()
+  venvBaseline = {
+    exitCode: baselineVenvResult.exitCode,
+    stderrTail: baselineVenvResult.stderr.toString('utf8').trim().split(/\r?\n/).slice(-5),
+  }
+
+  setHook(true)
+  const patchedVenvChild = sandbox.spawn({
+    command: pythonExe,
+    args: ['-B', '-X', 'utf8', '-m', 'venv', patchedVenvDir],
+    cwd: workspace,
+  })
+  const patchedVenvResult = await patchedVenvChild.wait()
+  const patchedVenvPython = join(patchedVenvDir, 'Scripts', 'python.exe')
+  let venvPipVersion = null
+  if (patchedVenvResult.exitCode === 0 && existsSync(patchedVenvPython)) {
+    const check = sandbox.spawn({
+      command: patchedVenvPython,
+      args: ['-B', '-X', 'utf8', '-m', 'pip', '--version'],
+      cwd: workspace,
+    })
+    const checkResult = await check.wait()
+    venvPipVersion = {
+      exitCode: checkResult.exitCode,
+      stdout: checkResult.stdout.toString('utf8').trim().split(/\r?\n/)[0] ?? '',
+    }
+  }
+  venvPatched = {
+    exitCode: patchedVenvResult.exitCode,
+    stderrTail: patchedVenvResult.stderr.toString('utf8').trim().split(/\r?\n/).slice(-5),
+    pip: venvPipVersion,
   }
 
   const pipVersion = spawnSync(pythonExe, ['-B', '-m', 'pip', '--version'], {
@@ -234,7 +279,7 @@ try {
   }
 }
 
-console.log(JSON.stringify({ python: pythonExe, dshVersion, baseline, patched, pip }, null, 2))
+console.log(JSON.stringify({ python: pythonExe, dshVersion, baseline, patched, pip, venvBaseline, venvPatched }, null, 2))
 const baselineFailed = baseline?.output.patched === false
   && baseline.output.cases.workspace?.ok === false
   && baseline.output.cases.temp?.ok === false
@@ -242,8 +287,11 @@ const patchedOk = patched?.output.patched === true
   && patched.output.cases.workspace?.ok === true
   && patched.output.cases.temp?.ok === true
 const pipOk = pip?.skipped !== undefined || (pip.exitCode === 0 && pip.installed === true)
-if (!baselineFailed || !patchedOk || !pipOk) {
+const venvOk = venvBaseline?.exitCode !== 0
+  && venvPatched?.exitCode === 0
+  && venvPatched?.pip?.exitCode === 0
+if (!baselineFailed || !patchedOk || !pipOk || !venvOk) {
   console.error('Unexpected result: expected the baseline to fail and the patched run to pass.')
   process.exit(1)
 }
-console.log('PASS: restricted-token mkdtemp/pip failed without the hook and succeeded with it.')
+console.log('PASS: restricted-token mkdtemp/pip/venv failed without the hook and succeeded with it.')

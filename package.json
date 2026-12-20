@@ -1,7 +1,7 @@
 {
   "name": "dsh-ycr-bugfix-python0o700",
-  "version": "0.1.0",
-  "description": "Windows fix for DeepSeek Harness sandboxes: makes Python os.mkdir(0o700) inherit parent permissions so tempfile.mkdtemp() stays writable by restricted child processes.",
+  "version": "0.2.0",
+  "description": "Windows fix for DeepSeek Harness sandboxes: makes Python os.mkdir(0o700) inherit parent permissions, avoids pip cache hangs, and carries the fix into venv ensurepip.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -44,7 +44,9 @@
     "sandbox",
     "acl",
     "python",
-    "mkdtemp"
+    "mkdtemp",
+    "pip",
+    "venv"
   ],
   "license": "MIT",
   "publishConfig": {

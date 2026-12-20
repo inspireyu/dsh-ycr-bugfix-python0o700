@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Python 0o700 temp-dir fix",
-    "description": "Windows compatibility fix for DSH sandboxes: makes Python os.mkdir(0o700) inherit parent permissions, so tempfile.mkdtemp() directories stay writable by restricted child processes."
+    "description": "Windows compatibility fix for DSH sandboxes: makes Python os.mkdir(0o700) inherit parent permissions, avoids pip cache hangs, and carries the fix into venv ensurepip."
   }
 }
