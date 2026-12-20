@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import {
   existsSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -54,20 +55,40 @@ function probePython() {
 }
 
 function isDaclProtected(target) {
-  const command = [
-    "$ErrorActionPreference = 'Stop'",
-    '$acl = Get-Acl -LiteralPath $env:YCR_ACL_TEST_PATH',
-    '[Console]::Out.Write($acl.AreAccessRulesProtected)',
-  ].join('; ')
-  const result = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
-    encoding: 'utf8',
-    env: { ...process.env, YCR_ACL_TEST_PATH: target },
-    windowsHide: true,
-  })
-  if (result.error || result.status !== 0) {
-    throw new Error(`Get-Acl failed for ${target}: ${result.error?.message ?? result.stderr}`)
+  const scratch = mkdtempSync(join(tmpdir(), 'dsh-ycr-acl-save-'))
+  const aclFile = join(scratch, 'acl.txt')
+  try {
+    // icacls 自身是独立 exe，不依赖 PowerShell 模块加载。
+    // /save 只保存 DACL，不保存 SACL/owner/integrity label；
+    // 这里只需要 DACL 的 protected 标志。
+    const result = spawnSync('icacls.exe', [target, '/save', aclFile], {
+      encoding: 'utf8',
+      windowsHide: true,
+    })
+    if (result.error || result.status !== 0) {
+      throw new Error(
+        `icacls /save failed for ${target}: ${result.error?.message ?? result.stderr}`,
+      )
+    }
+
+    // /save 写出的是 UTF-16LE：第一行通常是相对路径，第二行是 SDDL。
+    // 不要用 utf8 读取，否则会得到 NUL 字符。
+    const text = readFileSync(aclFile, 'utf16le')
+    const sddl = text
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find((line) => /^D:[A-Z]*\(/.test(line))
+    if (sddl === undefined) {
+      throw new Error(`No DACL SDDL returned by icacls for ${target}`)
+    }
+
+    // D:P(...) 中的 P = SE_DACL_PROTECTED，
+    // 等价于 Get-Acl 的 AreAccessRulesProtected。
+    const flags = sddl.slice(2, sddl.indexOf('('))
+    return flags.includes('P')
+  } finally {
+    rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   }
-  return result.stdout.trim() === 'True'
 }
 
 function removeTree(target) {
