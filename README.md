@@ -22,11 +22,7 @@ DeepSeek Harness 的 Windows 兼容插件：修复 Python 3.13+ 在 `workspace-w
 
 ### 安装
 
-要求 Windows、DSH `^0.3.0-rc.4`。在 DSH 的 **Plugins → Add plugin** 中选择本目录即可本地安装；发布到 npm 后可用：
-
-```sh
-dsh plugin --profile <profile> add dsh-ycr-bugfix-python0o700
-```
+要求 Windows、DSH `^0.3.0-rc.4`。在 DSH 的 **Plugins → Add plugin** 中选择本目录即可本地安装。
 
 启用或热重载后，对之后启动的 DSH 子进程生效；此前已在运行的进程不受影响。停用或卸载插件时，宿主会恢复原有环境变量。不修改系统/用户环境变量，不写项目或 venv，也不需要管理员权限。
 
@@ -82,11 +78,7 @@ Active once installed. No configuration, UI, state files, or network access.
 
 ### Installation
 
-Requires Windows and DSH `^0.3.0-rc.4`. In DSH, use **Plugins → Add plugin** and select this directory for a local install. Once published to npm:
-
-```sh
-dsh plugin --profile <profile> add dsh-ycr-bugfix-python0o700
-```
+Requires Windows and DSH `^0.3.0-rc.4`. In DSH, use **Plugins → Add plugin** and select this directory for a local install.
 
 After it is enabled or hot-reloaded, newly started DSH child processes get the hook; processes already running are unaffected. Disabling or uninstalling restores the host's original environment. It does not modify system or user environment variables, write to projects or venvs, or require administrator rights.
 
