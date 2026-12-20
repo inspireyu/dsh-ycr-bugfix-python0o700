@@ -1,6 +1,6 @@
 # dsh-ycr-bugfix-python0o700
 
-DeepSeek Harness 的 Windows 兼容插件：修复 Python 3.13+ 在 `workspace-write` 沙箱里调用 `os.mkdir(..., 0o700)` / `tempfile.mkdtemp()` 后，新建目录连受限子进程自己也无法写入的问题。
+DeepSeek Harness 的 **Windows** 兼容插件：修复 Python 3.13+ 在 `workspace-write` 沙箱里调用 `os.mkdir(..., 0o700)` / `tempfile.mkdtemp()` 后，新建目录连受限子进程自己也无法写入的问题。
 
 **中文** | [English](#english)
 
@@ -64,7 +64,7 @@ npm test
 
 ### What it does
 
-A Windows compatibility plugin for DeepSeek Harness. It prepends this package's `python/` directory to the `PYTHONPATH` inherited by DSH child processes and sets `PYTHON_0O700_COMPAT=1`. CPython then imports `sitecustomize.py` at startup, which **globally wraps `os.mkdir`** and turns every `mode == 0o700` call into `0o777`. Windows assigns an ACL only for `0o700`; other modes take the default path, so the new directory inherits permission from its parent instead of receiving an explicit DACL that cuts inheritance off.
+A **Windows** compatibility plugin for DeepSeek Harness. It prepends this package's `python/` directory to the `PYTHONPATH` inherited by DSH child processes and sets `PYTHON_0O700_COMPAT=1`. CPython then imports `sitecustomize.py` at startup, which **globally wraps `os.mkdir`** and turns every `mode == 0o700` call into `0o777`. Windows assigns an ACL only for `0o700`; other modes take the default path, so the new directory inherits permission from its parent instead of receiving an explicit DACL that cuts inheritance off.
 
 Active once installed. No configuration, UI, state files, or network access.
 
