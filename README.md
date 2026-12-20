@@ -1,6 +1,6 @@
 # dsh-ycr-bugfix-python0o700
 
-DeepSeek Harness 的 **Windows** 兼容插件：修复 Python 3.13+ 在 `workspace-write` 沙箱里调用 `os.mkdir(..., 0o700)` / `tempfile.mkdtemp()` 后，新建目录连受限子进程自己也无法写入的问题。
+DeepSeek Harness 的 **Windows** 兼容插件：修复 workspace-write 沙箱中 Python 3.13+ 的 os.mkdir(0o700) 切断 ACL 继承，导致 tempfile.mkdtemp()、pip 解包与安装报 PermissionError / WinError 5 的问题。通过 PYTHONPATH 注入 sitecustomize.py，让新建目录继承父目录权限；不改 dsh 核心，也不放宽写入边界。
 
 **中文** | [English](#english)
 
