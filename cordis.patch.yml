@@ -1,0 +1,4 @@
+# Bundle patch: insert the host plugin. The row id matches the exported `name`.
+- insert:
+    - id: ycr-bugfix-python0o700
+      name: 'dsh-ycr-bugfix-python0o700'
