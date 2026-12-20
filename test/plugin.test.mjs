@@ -16,6 +16,8 @@ import {
   HOOK_FILE,
   MARKER_ENV,
   MARKER_VALUE,
+  PIP_CACHE_DIR_ENV,
+  PIP_NO_CACHE_ENV,
   apply,
   withPythonPath,
 } from '../lib/index.js'
@@ -28,6 +30,8 @@ function cleanEnv(overrides = {}) {
   const env = { ...process.env }
   delete env.PYTHONPATH
   delete env[MARKER_ENV]
+  delete env[PIP_NO_CACHE_ENV]
+  delete env[PIP_CACHE_DIR_ENV]
   env.PYTHONDONTWRITEBYTECODE = '1'
   return { ...env, ...overrides }
 }
@@ -112,9 +116,13 @@ test('withPythonPath prepends the hook and preserves the existing value', { skip
 test('host apply injects child environment and restores it on dispose', { skip: !IS_WINDOWS }, () => {
   const savedPythonPath = process.env.PYTHONPATH
   const savedMarker = process.env[MARKER_ENV]
+  const savedPipNoCache = process.env[PIP_NO_CACHE_ENV]
+  const savedPipCacheDir = process.env[PIP_CACHE_DIR_ENV]
   try {
     process.env.PYTHONPATH = 'C:\\preexisting-python-path'
     delete process.env[MARKER_ENV]
+    delete process.env[PIP_NO_CACHE_ENV]
+    delete process.env[PIP_CACHE_DIR_ENV]
 
     let dispose
     const logs = []
@@ -130,16 +138,72 @@ test('host apply injects child environment and restores it on dispose', { skip: 
       HOOK_DIR + delimiter + 'C:\\preexisting-python-path',
     )
     assert.equal(process.env[MARKER_ENV], MARKER_VALUE)
+    assert.equal(process.env[PIP_NO_CACHE_ENV], '1')
+    assert.equal(process.env[PIP_CACHE_DIR_ENV], undefined)
     assert.equal(typeof dispose, 'function')
 
     dispose()
     assert.equal(process.env.PYTHONPATH, 'C:\\preexisting-python-path')
     assert.equal(process.env[MARKER_ENV], undefined)
+    assert.equal(process.env[PIP_NO_CACHE_ENV], undefined)
+    assert.equal(process.env[PIP_CACHE_DIR_ENV], undefined)
   } finally {
     if (savedPythonPath === undefined) delete process.env.PYTHONPATH
     else process.env.PYTHONPATH = savedPythonPath
     if (savedMarker === undefined) delete process.env[MARKER_ENV]
     else process.env[MARKER_ENV] = savedMarker
+    if (savedPipNoCache === undefined) delete process.env[PIP_NO_CACHE_ENV]
+    else process.env[PIP_NO_CACHE_ENV] = savedPipNoCache
+    if (savedPipCacheDir === undefined) delete process.env[PIP_CACHE_DIR_ENV]
+    else process.env[PIP_CACHE_DIR_ENV] = savedPipCacheDir
+  }
+})
+
+test('host apply preserves explicit pip cache configuration', { skip: !IS_WINDOWS }, () => {
+  const savedPythonPath = process.env.PYTHONPATH
+  const savedMarker = process.env[MARKER_ENV]
+  const savedPipNoCache = process.env[PIP_NO_CACHE_ENV]
+  const savedPipCacheDir = process.env[PIP_CACHE_DIR_ENV]
+  const makeContext = () => {
+    let dispose
+    const logs = []
+    apply({
+      logger: { info: (message) => logs.push(message), warn: (message) => logs.push(message) },
+      effect: (callback) => {
+        dispose = callback()
+      },
+    })
+    return () => dispose()
+  }
+  try {
+    process.env.PYTHONPATH = 'C:\\preexisting-python-path'
+    delete process.env[MARKER_ENV]
+
+    process.env[PIP_NO_CACHE_ENV] = '0'
+    delete process.env[PIP_CACHE_DIR_ENV]
+    let dispose = makeContext()
+    assert.equal(process.env[PIP_NO_CACHE_ENV], '0')
+    assert.equal(process.env[PIP_CACHE_DIR_ENV], undefined)
+    dispose()
+    assert.equal(process.env[PIP_NO_CACHE_ENV], '0')
+
+    delete process.env[PIP_NO_CACHE_ENV]
+    process.env[PIP_CACHE_DIR_ENV] = 'C:\\preexisting-pip-cache'
+    dispose = makeContext()
+    assert.equal(process.env[PIP_NO_CACHE_ENV], undefined)
+    assert.equal(process.env[PIP_CACHE_DIR_ENV], 'C:\\preexisting-pip-cache')
+    dispose()
+    assert.equal(process.env[PIP_NO_CACHE_ENV], undefined)
+    assert.equal(process.env[PIP_CACHE_DIR_ENV], 'C:\\preexisting-pip-cache')
+  } finally {
+    if (savedPythonPath === undefined) delete process.env.PYTHONPATH
+    else process.env.PYTHONPATH = savedPythonPath
+    if (savedMarker === undefined) delete process.env[MARKER_ENV]
+    else process.env[MARKER_ENV] = savedMarker
+    if (savedPipNoCache === undefined) delete process.env[PIP_NO_CACHE_ENV]
+    else process.env[PIP_NO_CACHE_ENV] = savedPipNoCache
+    if (savedPipCacheDir === undefined) delete process.env[PIP_CACHE_DIR_ENV]
+    else process.env[PIP_CACHE_DIR_ENV] = savedPipCacheDir
   }
 })
 

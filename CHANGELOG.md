@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Disable pip's default HTTP cache for DSH child processes with `PIP_NO_CACHE_DIR=1` unless `PIP_NO_CACHE_DIR` or `PIP_CACHE_DIR` is already configured, preventing a Windows `tempfile` retry loop when the cache lies outside the workspace.
+
 ## [0.1.0] - 2026-12-20
 
 ### Added
